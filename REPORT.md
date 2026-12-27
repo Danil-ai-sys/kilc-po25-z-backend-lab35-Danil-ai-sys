@@ -1,31 +1,35 @@
 # Report, lab 35
 
-**Name:** Sobar Danil
-**Group:** PO 25-Z
+**Name: Sobar Danil**
+**Group: PO 25-Z**
 
 ## Links
 
-- My `ci` PR (with the red and the green check): tests/test_1_basics.py::test_health
-assert r.json()["status"] == "ok"
-AssertionError: assert 'fine' == 'ok'
-- My `v1.1` PR:
-- Release v1.1.0:
+- My `ci` PR (with the red and the green check): https://github.com/Danil-ai-sys/kilc-po25-z-backend-lab35-Danil-ai-sys/pull/1
+- My `v1.1` PR: https://github.com/Danil-ai-sys/kilc-po25-z-backend-lab35-Danil-ai-sys/pull/2
+- Release v1.1.0: https://github.com/Danil-ai-sys/kilc-po25-z-backend-lab35-Danil-ai-sys/releases/tag/v1.1.0
 - My live address: https://danil-lab34-api.onrender.com
 
 ## Red and green
 
 Which test failed when `/health` said `"fine"`? Copy its name and the `assert` line from the GitHub log:
 
+tests/test_1_basics.py::test_health
+assert r.json()["status"] == "ok"
+AssertionError: assert 'fine' == 'ok'
+
 How many seconds did the green run take on GitHub?
+
+54 s
 
 ## The gate
 
 | # | What happened | `/health` version | `/health` commit |
 |---|---|---|---|
-| 1 | After lab 34 code arrived here | | |
-| 2 | After the `v1.1` PR was merged | | |
-| 3 | After the rollback | | |
-| 4 | After Deploy latest commit | | |
+| 1 | After lab 34 code arrived here | — | d7107b9 |
+| 2 | After the `v1.1` PR was merged | 1.1.0 | 8cca1b8 |
+| 3 | After the rollback | — | e379980 |
+| 1 | After lab 34 code arrived here | — | e379980 (d7107b9 was not deployed) |
 
 ## Questions
 
