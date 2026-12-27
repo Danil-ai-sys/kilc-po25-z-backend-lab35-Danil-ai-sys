@@ -1,5 +1,7 @@
 # Live auction API
 
+Live: https://danil-lab34-api.onrender.com
+
 REST и WebSocket сервис живого аукциона: пользователи выставляют лоты и делают ставки, участники видят новые ставки в реальном времени.
 
 ## How to run
@@ -18,150 +20,167 @@ Docs: `/docs`. API addresses start with `/api/v1`; the old ones without the pref
 
 `GET /lots/{id}` and `GET /lots/{id}/bids` are cached in Redis for 60 s (`X-Cache: HIT` or `MISS`). Rate limits are kept in Redis too. Without `REDIS_URL` the app uses fakeredis.
 
-<!-- lab 34 instructions below -->
+<!-- lab 35 instructions below -->
 
 ---
 
-# Lab 34: Your API on Render
+# Lab 35: Deploy only what passed the tests, and roll back
 
-Today, in class. Deadline: **Thu 10.12, 23:59**. In lab 35 the same Render service moves to the lab 35 repository.
+Today, after lab 34. Deadline: **Thu 10.12, 23:59**. Do lab 34 first: you need your service on Render.
 
-Until now your API lived on `127.0.0.1`: only your own computer could open it. Today it gets a real address, `https://<name>.onrender.com`, that works from any phone. On Render it runs on Linux, with a real Postgres database instead of the SQLite file.
+In lab 34 every push to `main` went online at once, even a broken one. Today GitHub runs your tests on every push, and Render deploys only a commit whose tests passed. And when a bad version gets online anyway, you go back to the previous one in two clicks.
 
 | Part | What | Min |
 |---|---|---|
-| 0 | Bring your code | 5 |
-| A | Ready for Postgres | 20 |
-| B | `/health` says which code runs | 5 |
-| C | Merge into `main` | 5 |
-| D | A Postgres database on Render | 10 |
-| E | The web service | 20 |
-| F | Try it from your phone | 10 |
+| 0 | Bring lab 34 here, point Render at this repository | 10 |
+| A | Tests on GitHub | 15 |
+| B | Render waits for green | 10 |
+| C | Versions: CHANGELOG and tags | 15 |
+| D | Roll back | 10 |
 
-## 0. Bring your code (5 min)
+## 0. Bring lab 34 here (10 min)
 
 - [ ] Clone this repository.
-- [ ] Copy from the newest lab you finished (33, 32, 31 or 29): `app/`, `docs/`, `migrations/`, `alembic.ini`, `service.py`, `ARCHITECTURE.md`, `requirements.txt`, `pytest.ini`, `.env.example`, `.env`. From lab 32 or 33 also `locustfile.py` and `results/`.
+- [ ] Copy from your lab 34 folder: `app/`, `docs/`, `migrations/`, `alembic.ini`, `service.py`, `ARCHITECTURE.md`, `requirements.txt`, `pytest.ini`, `.python-version`, `.env.example`, `.env` (and `locustfile.py`, `results/` if you have them).
 - [ ] Do not copy `tests/`, `bench.py`, `conftest.py`, `make_admin.py`, `.gitignore`, `uploads/`, `.git`, `.venv` or `.db` files.
-- [ ] Copy the top part of that lab's README over the first 3 lines of this one.
-- [ ] `pytest`: everything passes. This repository has the tests of labs 20 to 29 and the new `test_17_deploy.py`; only test_17 fails now.
-- [ ] `git add .`, `git commit -m "Lab NN code"` (your lab number), `git push`. Then `git switch -c deploy`.
+- [ ] Copy the top part of your lab 34 README over the first 3 lines of this one.
+- [ ] `pytest`: only `test_18_ci.py` fails.
+- [ ] `git add .`, `git commit -m "Lab 34 code"`, `git push`.
+- [ ] Render, your web service, **Settings**, **Build & Deploy**: change the repository to `kilc-po25/backend-lab35-<your login>`, branch `main`. Save. Render deploys from the new repository.
+- [ ] When it is live: `/health` shows the commit you just pushed. Your address and your database stay the same.
 
-## Part A. Ready for Postgres (20 min)
+## Part A. Tests on GitHub (15 min)
 
-SQLite is one file next to your code. On Render the code and the database live on different machines, so the database is a server: Postgres. SQLAlchemy and Alembic talk to both; your models and migrations stay as they are. Only the address and the driver change.
+GitHub Actions is a computer at GitHub that runs commands for you on every push. You write the commands in a YAML file in `.github/workflows/`.
 
-- [ ] Add one line to `requirements.txt`: `psycopg[binary]`. Then `pip install -r requirements.txt`.
+- [ ] `git switch -c ci`
+- [ ] Make `.github/workflows/tests.yml`:
 
-- [ ] Render gives the address as `postgresql://user:password@host/name`. SQLAlchemy needs the driver name in it: `postgresql+psycopg://...`. In `app/config.py`, inside `class Settings`, after the fields:
+```yaml
+name: tests
 
-```python
-from pydantic import field_validator
+on:
+  push:
+    branches: [main]
+  pull_request:
 
-
-    @field_validator("database_url")
-    @classmethod
-    def use_psycopg(cls, url: str) -> str:
-        """Render gives postgresql://... SQLAlchemy needs the driver name in it to use psycopg."""
-        for start in ("postgres://", "postgresql://"):
-            if url.startswith(start):
-                return "postgresql+psycopg://" + url.removeprefix(start)
-        return url
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest
 ```
 
-(The import goes at the top of the file, the method inside the class.)
+- [ ] `pytest tests/test_18_ci.py -k workflow`: 3 passed
+- [ ] Commit, push, open a PR from `ci`. Do not merge yet. Under the PR wait for **tests / pytest**: a yellow dot, then a green check. Click **Details** and find your tests in the log.
+- [ ] Break it on purpose: in `app/main.py` change `/health` to return `"status": "fine"`. Commit, push. The check turns red. Open **Details** and find the failing test.
+- [ ] Put `"ok"` back, commit, push. Green again. Now merge the PR.
 
-- [ ] In `app/database.py`:
+> **Как читать YAML.** Отступы значат вложенность, как в Python. `on:` говорит когда: при push в `main` и при каждом PR. `jobs:` говорит что: на чистой Ubuntu скачать ваш код (`checkout`), поставить Python из `.python-version`, поставить пакеты и запустить `pytest`. Тот же порядок, что вы делаете руками на новом компьютере.
+>
+> **Зачем это, если тесты есть у меня.** У вас тесты проходят, потому что у вас есть `.env`, нужные пакеты и старый `test.db`. Компьютер GitHub пустой: если вы забыли пакет в `requirements.txt` или файл в git, он это покажет. Render упал бы точно так же.
+
+## Part B. Render waits for green (10 min)
+
+- [ ] Render, your web service, **Settings**, **Auto-Deploy**: choose **After CI Checks Pass**. Save.
+- [ ] Try it: on `main` change something small and safe (a word in a docstring). Commit, push. Watch two pages: GitHub **Actions** runs the tests; only after the green check Render starts the deploy. `/health` shows the new commit.
+
+> **Что изменилось.** Раньше: push в `main` и сразу деплой. Теперь: push, тесты на GitHub, и только если они зелёные, деплой. Красный коммит Render пропускает, в сети остаётся последняя хорошая версия.
+>
+> **Deploy hook.** Есть второй способ: секретный адрес (Settings, Deploy Hook), который запускает деплой, и последний шаг workflow вызывает его `curl`. Так делают, когда нужна своя логика перед деплоем. Для этого адрес кладут в секреты репозитория, а их может менять только администратор. Нам хватает After CI Checks Pass.
+
+## Part C. Versions: CHANGELOG and tags (15 min)
+
+A version number says which code is online, in words people understand: `1.0.0`, `1.1.0`. A tag is a name on one commit, so you can always find the code of `v1.0.0`.
+
+- [ ] `git switch -c v1.1`
+- [ ] In `app/main.py`, a constant before `app = FastAPI(...)`, and use it there and in `/health`:
 
 ```python
-engine = create_engine(settings.database_url, pool_pre_ping=True)   # check a connection before using it
+VERSION = "1.1.0"                    # the same as the newest version in CHANGELOG.md
+
+app = FastAPI(title=settings.app_name, version=VERSION, ...)
 ```
-
-- [ ] Make a file `.python-version` next to `requirements.txt` with one line: `3.14`. Render reads it and uses the same Python as you.
-
-- [ ] `pytest tests/test_17_deploy.py -k "psycopg or driver or sqlite or checks or python"`: 6 passed
-
-> **Почему SQLAlchemy не нужно переписывать.** Модели, `select(...)` и миграции Alembic не знают, какая база под ними. Это знает только адрес. `sqlite:///auction.db` значит «файл рядом», `postgresql+psycopg://...` значит «сервер Postgres через драйвер psycopg». Поменяли адрес в `.env`, и тот же код работает с другой базой.
->
-> **Зачем `pool_pre_ping`.** Бесплатный Postgres закрывает соединения, которые долго молчат. Без этой настройки первый запрос после паузы получает 500. С ней SQLAlchemy сначала проверяет соединение и, если оно умерло, открывает новое.
-
-## Part B. /health says which code runs (5 min)
-
-Render tells your app which commit it runs, in the variable `RENDER_GIT_COMMIT`. Put it into `/health`: then you see at once whether your last push is online.
-
-- [ ] In `app/main.py`, `import os` at the top, and add `"commit"` to what `/health` returns. For example, from lab 33:
 
 ```python
-    return {"status": "ok", "redis": redis_state, "commit": os.environ.get("RENDER_GIT_COMMIT", "local")[:7]}
+    return {"status": "ok", "version": VERSION, "commit": ...}   # keep your other fields
 ```
 
-From lab 29, 31 or 32 there is no `redis` field: `{"status": "ok", "commit": ...}`.
+- [ ] A new route in `app/main.py`: the bare address opens the docs. Now `https://<name>.onrender.com` on a phone is not a 404.
 
-- [ ] `pytest tests/test_17_deploy.py -k health`: 2 passed
+```python
+from fastapi.responses import RedirectResponse
 
-## Part C. Merge into main (5 min)
 
-Render will deploy the `main` branch.
+@app.get("/", include_in_schema=False)
+def root():
+    """The bare address opens the docs, so a phone never sees a 404."""
+    return RedirectResponse("/docs")
+```
 
-- [ ] `git add .`, `git commit -m "Ready for Render"`, `git push -u origin deploy`.
-- [ ] On GitHub: open a PR from `deploy`, read your own **Files changed**, merge.
-- [ ] `git switch main`, `git pull`.
+- [ ] Make `CHANGELOG.md`. The newest version on top, one line per change, in words a user understands:
 
-## Part D. A Postgres database on Render (10 min)
+```markdown
+# Changelog
 
-- [ ] Open https://render.com, **Get Started**, sign up with **GitHub** (the account that is in kilc-po25).
-- [ ] **New**, **Postgres**. Name: `<your name>-db`. Region: **Frankfurt**. Plan: **Free**. Create. It takes a minute or two.
-- [ ] On its page, under **Connections**, copy the **Internal Database URL**. Keep this tab open.
+## v1.1.0 (2026-12-08)
 
-> **Internal и External.** Internal URL работает только внутри Render, между вашими сервисами в одном регионе. Ваш API будет ходить в базу по нему: быстрее и закрыто от интернета. External URL нужен, только чтобы подключиться к базе со своего компьютера. Поэтому база и сервис в одном регионе: Frankfurt.
->
-> **В адресе базы есть пароль.** Это секрет, как `SECRET_KEY`. Он живёт только в настройках Render и в вашем `.env`, никогда в git и не в чате группы.
+- Added: the bare address `/` opens `/docs`.
+- Added: `/health` shows the version.
 
-## Part E. The web service (20 min)
+## v1.0.0 (2026-12-08)
 
-- [ ] **New**, **Web Service**. Source: **GitHub**. Choose `kilc-po25/backend-lab34-<your login>`. Not in the list? **Configure GitHub**, then ask the teacher.
-- [ ] Fill in:
+- The API on Render with Postgres: sign up, log in, items, actions, live actions over WebSocket.
+- Tests run on GitHub for every push and pull request; Render deploys only after they pass.
+```
 
-| Field | Value |
-|---|---|
-| Name | your service name, it becomes the address: `<name>.onrender.com` |
-| Language | Python 3 |
-| Branch | `main` |
-| Region | Frankfurt (the same as the database) |
-| Build Command | `pip install -r requirements.txt` |
-| Start Command | `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1` |
-| Instance Type | Free |
+Write your own service in the v1.0.0 lines.
 
-- [ ] **Environment Variables**, add:
-  - `DATABASE_URL`: the Internal Database URL from part D
-  - `SECRET_KEY`: a new one, not the one from your `.env`. Make it: `python -c "import secrets; print(secrets.token_urlsafe(32))"`
-  - `REDIS_URL`: only if you did lab 33 part F: your Key Value internal URL. Otherwise do not add it.
-- [ ] **Advanced**, **Health Check Path**: `/health`.
-- [ ] **Deploy Web Service**. Watch the log. You should see `Running upgrade  -> ...` lines from Alembic, then `Uvicorn running on http://0.0.0.0:10000`, then **Your service is live**.
-- [ ] Open `https://<name>.onrender.com/health`. `commit` must be the first 7 characters of your last commit on GitHub.
-- [ ] Add a line to the top part of this README: `Live: https://<name>.onrender.com`. Commit, push. Render deploys again by itself; when it is live, `/health` shows the new commit.
+- [ ] `pytest tests/test_18_ci.py -k "changelog or newest_version or bare"`: 3 passed
+- [ ] Tag the code that is online now as v1.0.0. It is the last commit on `main`:
 
-> **Что значит Start Command.** Две команды через `&&`: вторая запускается, только если первая прошла. Сначала Alembic создаёт таблицы в пустой базе Postgres (и при каждом следующем деплое добавляет новые миграции), потом стартует сервер. Если миграция упала, сервер не запускается, и Render оставляет работать старую версию.
->
-> **`--host 0.0.0.0`.** `127.0.0.1` слушает только сам компьютер. `0.0.0.0` значит «принимать запросы снаружи». **`--port $PORT`**: порт выбирает Render (10000), а не вы. **`--workers 1`**: на бесплатном сервере мало памяти, и список WebSocket-подключений из lab 19 живёт в памяти одного процесса.
->
-> **Deploy failed?** Читайте лог снизу вверх, до первой строки `Error`. Чаще всего: `ModuleNotFoundError` (пакета нет в `requirements.txt`), `SECRET_KEY field required` (не добавили переменную), `alembic ... failed` (миграция работает в SQLite, но не в Postgres: покажите учителю).
+```bash
+git tag -a v1.0.0 main -m "First version on Render"
+git push origin v1.0.0
+```
 
-## Part F. Try it from your phone (10 min)
+- [ ] Commit, push, PR from `v1.1`, wait for green, merge. When Render is live: `/` opens the docs, `/health` says `"version": "1.1.0"`.
+- [ ] `git switch main`, `git pull`, then tag it:
 
-- [ ] Open `https://<name>.onrender.com/docs` on your phone. Sign up, log in with **Authorize**, make an item, make an action.
-- [ ] Give your address to a classmate. They sign up on your API and make an action on your item.
-- [ ] Wait 15 minutes without requests (start lab 35 meanwhile), then open `/health` again and time the answer.
+```bash
+git tag -a v1.1.0 -m "The bare address opens /docs"
+git push origin v1.1.0
+```
+
+- [ ] On GitHub: **Releases**, **Draft a new release**, choose the tag `v1.1.0`, paste its CHANGELOG lines, **Publish release**.
 - [ ] `pytest`: everything passes.
 
-> **Бесплатный Render, что важно знать.**
-> - Сервис засыпает после 15 минут без запросов. Первый запрос после сна ждёт около минуты. Перед защитой откройте свой адрес заранее.
-> - Диск не сохраняется: после каждого деплоя папка `uploads/` пустая, аватары пропадают. Записи в Postgres остаются.
-> - Бесплатная база живёт 30 дней, потом Render её удаляет. Для защиты в пятницу этого хватит.
-> - `SECRET_KEY` на Render другой, поэтому токены с вашего компьютера там не работают. Так и должно быть.
+> **Три числа.** `1.1.0` это MAJOR.MINOR.PATCH. PATCH (1.1.**1**): исправили ошибку. MINOR (1.**2**.0): добавили новое, старые клиенты работают как раньше. MAJOR (**2**.0.0): сломали старых клиентов, например убрали поле. Помните `/api/v1` из lab 31: с MAJOR 2 появляется `/api/v2`.
+>
+> **CHANGELOG пишут для людей.** Не «fix», не «update main.py», а что изменилось для того, кто пользуется API.
+
+## Part D. Roll back (10 min)
+
+Version 1.1.0 is online. Pretend it has a bad bug and must go away now, faster than you can fix the code.
+
+- [ ] Render, your web service, **Events** (or **Deploys**): find the deploy before the newest one, **Rollback**, confirm.
+- [ ] When it is live: `/health` says `"version": "1.0.0"` and the old commit; `/` gives 404 again. Your users and items are still there: a rollback changes the code, not the database.
+- [ ] Rollback turns auto-deploy off. **Settings**, **Auto-Deploy**: **After CI Checks Pass** again.
+- [ ] Go forward: **Manual Deploy**, **Deploy latest commit**. `/health` says `1.1.0` again.
+
+> **Почему откат, а не исправление.** Исправить, проверить и задеплоить занимает полчаса, откат занимает минуту. Сначала откатили, пользователи снова работают, потом спокойно чините.
+>
+> **Чего откат не возвращает.** Базу данных. Если новая версия добавила миграцию, старый код работает с уже изменённой таблицей. Поэтому миграции делают так, чтобы старый код их пережил: новые столбцы с значением по умолчанию, ничего не удалять сразу. На бесплатном Render можно откатиться только на два последних деплоя.
 
 ## Hand in by Thu 10.12, 23:59
 
 - [ ] `REPORT.md` filled in
-- [ ] `pytest`: everything passes
-- [ ] The `Live:` line in the top part of this README, and the address answers
+- [ ] `pytest`: everything passes, and the last check on `main` on GitHub is green
+- [ ] Tags `v1.0.0` and `v1.1.0` pushed, release v1.1.0 published
+- [ ] Render: Auto-Deploy is After CI Checks Pass, `/health` says `1.1.0`

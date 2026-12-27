@@ -1,42 +1,40 @@
-# Report, lab 34
+# Report, lab 35
 
-**Name: Sobar Danil**
-**Group: PO 25-Z**
+**Name:** Sobar Danil
+**Group:** PO 25-Z
 
 ## Links
 
-- My `deploy` PR: https://github.com/Danil-ai-sys/kilc-po25-z-backend-lab34-Danil-ai-sys/pull/1
+- My `ci` PR (with the red and the green check):
+- My `v1.1` PR:
+- Release v1.1.0:
 - My live address: https://danil-lab34-api.onrender.com
-- `/health` on Render, the whole answer: `{"status":"ok","redis":"ok","commit":"da999d1"}`
 
-## The first deploy
+## Red and green
 
-Which lab's code did you bring (33, 32, 31 or 29)?
+Which test failed when `/health` said `"fine"`? Copy its name and the `assert` line from the GitHub log:
 
-33.
+How many seconds did the green run take on GitHub?
 
-Copy the two log lines where Alembic created your tables on Render:
+## The gate
 
-Did the first deploy fail? If yes: the error line from the log, and what you changed. If not, write "no".
-
-| # | What | Status |
-|---|---|---|
-| 1 | `POST` sign up from your phone | 201 |
-| 2 | Log in with **Authorize** | OK |
-| 3 | A new item | 201 |
-| 4 | A classmate made an action on your item (their login) | No classmate available, tested with my second account (danil2), 201 |
-| 5 | `/health` after 15 minutes without requests: how many seconds? | 42 s |
+| # | What happened | `/health` version | `/health` commit |
+|---|---|---|---|
+| 1 | After lab 34 code arrived here | | |
+| 2 | After the `v1.1` PR was merged | | |
+| 3 | After the rollback | | |
+| 4 | After Deploy latest commit | | |
 
 ## Questions
 
-Why does the app on Render use the Internal Database URL and not the External one? One sentence.
+You merge a PR whose tests are red on `main`. What does Render do, and what do users see? Two sentences.
 
-The app and the database are both inside Render in the same region, so the Internal URL is faster and the traffic does not go over the public internet.
+Render does not deploy that commit, because the tests on GitHub failed. Users keep using the last good version, which stays online.
 
-You pushed the `Live:` line. How did you know, without the Render dashboard, that the new code was online? One sentence.
+Your v1.2.0 removes the `bio` field from the users table with a migration, and then you roll back to v1.1.0. What breaks, and why? Two sentences.
 
-`/health` showed a new `commit` value, the first 7 characters of my last commit on GitHub.
+The v1.1.0 code still expects the `bio` column, so requests that read or write users fail with a 500 error. A rollback changes only the code, not the database, so the column stays removed.
 
-A classmate uploaded an avatar yesterday; today it is gone, but their user and items are still there. Why? Two sentences.
+Next fix to your API: which number of the version changes, and why? (bug fix / new route / a field renamed)
 
-Avatars are files in `uploads/`, and the disk of a free Render service is emptied on every deploy or restart. Users and items are rows in Postgres, a separate server that keeps its data.
+A bug fix changes PATCH (1.1.1), because nothing new is added and old clients work as before.

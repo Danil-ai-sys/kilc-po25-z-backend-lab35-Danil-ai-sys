@@ -65,6 +65,8 @@ for router in (auth.router, users.router, lots.router, bids.router, live.router)
     app.include_router(router, include_in_schema=False)      # old addresses keep working for old clients
 
 
+
+
 @app.get("/health", tags=["health"])
 def health() -> dict:
     """200 while the server runs. `redis` says if the cache answers. Render and uptime checkers call it."""
