@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import redis
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.exc import IntegrityError
 
 from app.cache import cache
@@ -31,7 +31,9 @@ TAGS = [
 
 setup_logging(settings.log_level)
 
-app = FastAPI(title=settings.app_name, version="1.0.0", description=DESCRIPTION, openapi_tags=TAGS)
+VERSION = "1.1.0"                    # the same as the newest version in CHANGELOG.md
+
+app = FastAPI(title=settings.app_name, version=VERSION, description=DESCRIPTION, openapi_tags=TAGS)
 
 
 @app.middleware("http")
@@ -65,6 +67,10 @@ for router in (auth.router, users.router, lots.router, bids.router, live.router)
     app.include_router(router, include_in_schema=False)      # old addresses keep working for old clients
 
 
+@app.get("/", include_in_schema=False)
+def root():
+    """The bare address opens the docs, so a phone never sees a 404."""
+    return RedirectResponse("/docs")
 
 
 @app.get("/health", tags=["health"])
@@ -75,4 +81,4 @@ def health() -> dict:
         redis_state = "ok"
     except redis.RedisError:
         redis_state = "down"
-    return {"status": "ok", "redis": redis_state, "commit": os.environ.get("RENDER_GIT_COMMIT", "local")[:7]}
+    return {"status": "ok", "version": VERSION, "redis": redis_state, "commit": os.environ.get("RENDER_GIT_COMMIT", "local")[:7]}
