@@ -75,4 +75,4 @@ def health() -> dict:
         redis_state = "ok"
     except redis.RedisError:
         redis_state = "down"
-    return {"status": "ok", "redis": redis_state, "commit": os.environ.get("RENDER_GIT_COMMIT", "local")[:7]}
+    return {"status": "fine", "redis": redis_state, "commit": os.environ.get("RENDER_GIT_COMMIT", "local")[:7]}
