@@ -1,0 +1,13 @@
+fastapi[standard]
+sqlalchemy
+pwdlib[argon2]
+pyjwt
+pytest
+pytest-timeout
+httpx2
+pydantic-settings
+alembic
+pillow
+redis
+fakeredis
+psycopg[binary]
