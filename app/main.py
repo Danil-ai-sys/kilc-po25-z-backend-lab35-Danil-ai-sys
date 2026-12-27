@@ -75,7 +75,7 @@ def root():
 
 @app.get("/health", tags=["health"])
 def health() -> dict:
-    """200 while the server runs. `redis` says if the cache answers. Render and uptime checkers call it."""
+    """200 while the server runs. `redis` says if the cache answers. Render and uptime checkers use it."""
     try:
         cache.ping()
         redis_state = "ok"
