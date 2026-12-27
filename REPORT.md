@@ -5,7 +5,9 @@
 
 ## Links
 
-- My `ci` PR (with the red and the green check):
+- My `ci` PR (with the red and the green check): tests/test_1_basics.py::test_health
+assert r.json()["status"] == "ok"
+AssertionError: assert 'fine' == 'ok'
 - My `v1.1` PR:
 - Release v1.1.0:
 - My live address: https://danil-lab34-api.onrender.com
